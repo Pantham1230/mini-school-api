@@ -1,31 +1,41 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+  OnModuleInit,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { QueryFailedError, Repository } from 'typeorm';
 import { CreateStudentDto } from './dto/student.dto';
-
-type Student = {
-  id: number;
-  name: string;
-  classLevel: number;
-};
+import { StudentEntity } from './student.entity';
 
 @Injectable()
-export class StudentsService {
-  private students: Student[] = [
-    { id: 1, name: 'Asha', classLevel: 5 },
-    { id: 2, name: 'Ravi', classLevel: 6 },
-  ];
+export class StudentsService implements OnModuleInit {
+  constructor(
+    @InjectRepository(StudentEntity)
+    private readonly students: Repository<StudentEntity>,
+  ) {}
 
-  findAll(classLevel?: string): Student[] {
-    if (!classLevel) {
-      return this.students;
+  async onModuleInit(): Promise<void> {
+    const count = await this.students.count();
+    if (count === 0) {
+      await this.students.save([
+        this.students.create({ name: 'Asha', classLevel: 5 }),
+        this.students.create({ name: 'Ravi', classLevel: 6 }),
+      ]);
     }
-
-    return this.students.filter(
-      (student) => String(student.classLevel) === classLevel,
-    );
   }
 
-  findOne(id: number): Student {
-    const student = this.students.find((item) => item.id === id);
+  async findAll(classLevel?: string): Promise<StudentEntity[]> {
+    if (!classLevel) {
+      return this.students.find();
+    }
+
+    return this.students.find({ where: { classLevel: Number(classLevel) } });
+  }
+
+  async findOne(id: number): Promise<StudentEntity> {
+    const student = await this.students.findOne({ where: { id } });
 
     if (!student) {
       throw new NotFoundException(`Student ${id} not found`);
@@ -34,13 +44,16 @@ export class StudentsService {
     return student;
   }
 
-  create(dto: CreateStudentDto): Student {
-    const student: Student = {
-      id: Math.max(0, ...this.students.map((item) => item.id)) + 1,
-      ...dto,
-    };
+  async create(dto: CreateStudentDto): Promise<StudentEntity> {
+    const student = this.students.create(dto);
 
-    this.students.push(student);
-    return student;
+    try {
+      return await this.students.save(student);
+    } catch (error) {
+      if (error instanceof QueryFailedError) {
+        throw new ConflictException('Student name already exists');
+      }
+      throw error;
+    }
   }
 }

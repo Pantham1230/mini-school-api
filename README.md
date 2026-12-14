@@ -11,10 +11,15 @@ A small NestJS practice project for learning API routes, services, DTO validatio
 
 ```bash
 npm install
+npm run build
 npm run start:dev
 ```
 
 The API runs at `http://localhost:3000`.
+The Swagger UI is available at `http://localhost:3000/docs` by default.
+
+Copy `.env.example` to `.env` for local configuration. Do not commit real
+credentials or environment files.
 
 ## Student endpoints
 
